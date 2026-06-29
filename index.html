@@ -1149,6 +1149,10 @@
         <input id="donorName" type="text" placeholder="e.g. Rohan Verma" required>
       </div>
       <div class="form-row">
+        <label for="donorEmail">Your Email</label>
+        <input id="donorEmail" type="email" placeholder="e.g. rohan@email.com" required>
+      </div>
+      <div class="form-row">
         <label for="donorAmount">Amount (₹)</label>
         <input id="donorAmount" type="number" placeholder="Enter amount" min="1" required>
       </div>
@@ -1200,6 +1204,7 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <script>
 /* ============ DATA ============ */
 const WORK = [
@@ -1606,6 +1611,7 @@ const donateForm = document.getElementById('donateForm');
 const amountPresets = document.getElementById('amountPresets');
 const donorAmount = document.getElementById('donorAmount');
 const donorName = document.getElementById('donorName');
+const donorEmail = document.getElementById('donorEmail');
 
 function openModal(modal){ modal.classList.add('open'); }
 function closeModal(modal){ modal.classList.remove('open'); }
@@ -1676,6 +1682,28 @@ function showToast(msg, isError){
 // Paste your Formspree endpoint here, e.g. https://formspree.io/f/abcdwxyz
 const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xpqglgwq';
 
+// EmailJS — sends the donor a thank-you email. Get these from emailjs.com
+// (Email Services → Service ID; Email Templates → Template ID;
+// Account → General → Public Key).
+const EMAILJS_SERVICE_ID = 'YOUR_SERVICE_ID';
+const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';
+const EMAILJS_PUBLIC_KEY = 'YOUR_PUBLIC_KEY';
+
+async function sendThankYouEmail(name, email, amount){
+  if (EMAILJS_SERVICE_ID.includes('YOUR_SERVICE_ID')) return; // not configured, skip quietly
+  if (typeof emailjs === 'undefined') return; // CDN blocked/offline, skip quietly
+  try {
+    await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+      to_name: name,
+      to_email: email,
+      amount: amount
+    }, EMAILJS_PUBLIC_KEY);
+  } catch (mailErr){
+    console.error('[thank-you email] failed to send:', mailErr);
+    // donation already saved via Formspree — email failure shouldn't block that
+  }
+}
+
 let donationSubmitting = false;
 
 confirmBtn.addEventListener('click', async ()=>{
@@ -1692,6 +1720,7 @@ confirmBtn.addEventListener('click', async ()=>{
   try {
     const fd = new FormData();
     fd.append('donor_name', donorName.value || 'Anonymous');
+    fd.append('donor_email', donorEmail.value || '');
     fd.append('amount', donorAmount.value || '0');
     // Free Formspree plan doesn't accept file attachments — send the
     // filename as text reference instead of the actual file.
@@ -1705,6 +1734,8 @@ confirmBtn.addEventListener('click', async ()=>{
       body: fd
     });
     if (!res.ok) throw new Error('Formspree responded with ' + res.status);
+
+    sendThankYouEmail(donorName.value || 'Anonymous', donorEmail.value, donorAmount.value || '0');
 
     closeModal(scanModal);
     showToast('Thank you — your contribution means a lot to us. 🙏');
